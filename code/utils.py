@@ -204,3 +204,88 @@ def get_wfd_class(boundary_str, value):
         return class_names[3]
     else:
         return class_names[4]
+
+
+# Aggregation of TEOTIL3 sources into the categories used for reporting
+SOURCE_GROUPS = {
+    "agriculture": "Jordbruk",
+    "aquaculture": "Akvakultur",
+    "industry": "Industri",
+    "large-wastewater": "Kommunale-avløp",
+    "spredt": "Spredt-avløp",
+    "urban": "Bebygd",
+    "agriculture-background": "Bakgrunn",
+    "upland": "Bakgrunn",
+    "wood": "Bakgrunn",
+    "lake": "Bakgrunn",
+    "glacier": "Bakgrunn",  # Only contributes SS
+}
+
+# Plotting order and colours for the reporting categories
+SOURCE_GROUP_ORDER = [
+    "Jordbruk",
+    "Akvakultur",
+    "Industri",
+    "Kommunale-avløp",
+    "Spredt-avløp",
+    "Bebygd",
+    "Bakgrunn",
+]
+SOURCE_GROUP_COLOURS = {
+    "Akvakultur": "royalblue",
+    "Jordbruk": "sienna",
+    "Kommunale-avløp": "red",
+    "Spredt-avløp": "orange",
+    "Industri": "darkgrey",
+    "Bebygd": "gold",
+    "Bakgrunn": "limegreen",
+}
+
+
+def aggregate_sources_by_group(df, par, unit="kg"):
+    """Sum source contributions for one parameter into the reporting categories
+    defined in SOURCE_GROUPS.
+
+    Args
+        df: Dataframe with columns named '{source}_{par}_{unit}' (e.g.
+            'agriculture-background_totn_kg'). Any prefixes such as 'accum_'
+            must already have been removed.
+        par: Str. Parameter of interest, e.g. 'totn'.
+        unit: Str. Default 'kg'. Unit suffix of the columns.
+
+    Returns
+        Dataframe with the same index as 'df' and one column for each category
+        in SOURCE_GROUP_ORDER.
+
+    Raises
+        ValueError if 'df' contains sources not assigned to a category.
+    """
+    par_cols = [col for col in df.columns if col.endswith(f"_{par}_{unit}")]
+    srcs = [col.split("_", 1)[0] for col in par_cols]
+    unknown = set(srcs) - set(SOURCE_GROUPS)
+    if unknown:
+        raise ValueError(f"Sources not assigned to a category: {unknown}.")
+    groups = [SOURCE_GROUPS[src] for src in srcs]
+    grp_df = df[par_cols].T.groupby(groups).sum().T
+
+    return grp_df.reindex(columns=SOURCE_GROUP_ORDER, fill_value=0)
+
+
+def get_source_group_order(df, aqu_prefix="aquaculture_"):
+    """Return the plotting order for the reporting categories, dropping
+    'Akvakultur' if all aquaculture columns in 'df' are zero.
+
+    Args
+        df: Dataframe of model results to check.
+        aqu_prefix: Str. Prefix identifying aquaculture columns, e.g.
+            'aquaculture_' or 'accum_aquaculture_'.
+
+    Returns
+        List of category names.
+    """
+    aqu_cols = [col for col in df.columns if col.startswith(aqu_prefix)]
+    if (df[aqu_cols].fillna(0) == 0).all().all():
+        print("Aquaculture inputs are zero everywhere. 'Akvakultur' is not shown in the plots.")
+        return [grp for grp in SOURCE_GROUP_ORDER if grp != "Akvakultur"]
+
+    return list(SOURCE_GROUP_ORDER)
