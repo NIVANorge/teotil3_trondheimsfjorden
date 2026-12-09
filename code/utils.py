@@ -3,15 +3,11 @@ import os
 
 import numpy as np
 import pandas as pd
+import warnings
+
 import requests
 import teotil3 as teo
-
-# Monkey-patch requests to avoid Vann-nett SSL error
-_original_request = requests.Session.request
-def _patched_request(self, method, url, **kwargs):
-    kwargs.setdefault("verify", False)
-    return _original_request(self, method, url, **kwargs)
-requests.Session.request = _patched_request
+from urllib3.exceptions import InsecureRequestWarning
 
 
 def double_mad_from_median(data, thresh=3.5):
@@ -128,7 +124,11 @@ def get_data_from_vannnett(wb_id, quality_element):
     quality_element = element_dict[quality_element.lower()]
 
     url = f"https://vann-nett.no/service/waterbodies/{wb_id}/qualityElements/{quality_element}"
-    response = requests.get(url)
+    # Vann-nett currently gives an SSL error, so certificate verification is
+    # disabled for this request only (not globally)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", InsecureRequestWarning)
+        response = requests.get(url, verify=False)
     if response.status_code != 200:
         response.raise_for_status()
     data = response.json()
