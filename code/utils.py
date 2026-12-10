@@ -218,16 +218,16 @@ SOURCE_GROUPS = {
     "upland": "Bakgrunn",
     "wood": "Bakgrunn",
     "lake": "Bakgrunn",
-    "glacier": "Bakgrunn",  # Only contributes SS
+    "glacier": "Bakgrunn",
 }
 
 # Plotting order and colours for the reporting categories
 SOURCE_GROUP_ORDER = [
-    "Jordbruk",
     "Akvakultur",
-    "Industri",
+    "Jordbruk",
     "Kommunale-avløp",
     "Spredt-avløp",
+    "Industri",
     "Bebygd",
     "Bakgrunn",
 ]
